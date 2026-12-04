@@ -1,0 +1,75 @@
+
+name: Mirror Qwen LiteRT Model to GitHub Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  download-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Download Qwen Model
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FILE="Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task"
+
+          URL="https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/${FILE}?download=true"
+
+          curl \
+            -L \
+            --fail \
+            --retry 5 \
+            --retry-all-errors \
+            --connect-timeout 30 \
+            -o "$FILE" \
+            "$URL"
+
+          SIZE=$(stat -c '%s' "$FILE")
+
+          echo "Downloaded: $SIZE bytes"
+
+          if [ "$SIZE" -lt 500000000 ]; then
+            echo "Download incomplete!"
+            exit 1
+          fi
+
+          sha256sum "$FILE" > SHA256SUMS.txt
+
+          cat > SOURCE-AND-LICENSE.txt <<'EOF'
+          Model: Qwen2.5-0.5B-Instruct LiteRT Q8
+          Original source:
+          https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct
+
+          Original model file:
+          Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task
+
+          Upstream license: Apache-2.0
+          This is an unmodified mirror.
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: qwen2.5-0.5b-litert-q8
+          name: Qwen2.5 0.5B LiteRT Q8
+          body: |
+            Qwen2.5-0.5B-Instruct LiteRT Q8 model.
+
+            Original source:
+            https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct
+
+            See attached checksum and license information.
+          files: |
+            Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task
+            SHA256SUMS.txt
+            SOURCE-AND-LICENSE.txt
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: false
